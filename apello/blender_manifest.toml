@@ -1,0 +1,11 @@
+schema_version = "1.0.0"
+
+id = "apello"
+version = "1.0.0"
+name = "Apello"
+tagline = "Apply a child's transforms to its parent and zero the child"
+maintainer = "jazza"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Object", "Animation"]
