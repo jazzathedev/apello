@@ -1,12 +1,15 @@
 """Run with: blender -b --factory-startup --python tests/test_apello.py"""
 
+import math
 import sys
 import traceback
 from pathlib import Path
 
+import bpy
 from mathutils import Euler, Matrix
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import apello  # noqa: E402
 from apello.core import split_child_transform  # noqa: E402
 
 TOL = 1e-4
@@ -15,6 +18,25 @@ TOL = 1e-4
 # === Helpers ===
 def close(a: Matrix, b: Matrix) -> bool:
     return all(abs(a[i][j] - b[i][j]) < TOL for i in range(4) for j in range(4))
+
+
+def make_rig(with_inverse: bool = False) -> tuple[bpy.types.Object, bpy.types.Object]:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    empty = bpy.data.objects.new("Empty", None)
+    cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    scene = bpy.context.scene
+    scene.collection.objects.link(empty)
+    scene.collection.objects.link(cam)
+    empty.rotation_euler = Euler([math.radians(v) for v in (96.241, 0.03519, -147.7)])
+    cam.parent = empty
+    if with_inverse:
+        cam.matrix_parent_inverse = Matrix.Rotation(0.7, 4, "Y")
+    cam.location = (0, 0, -250)
+    # Walk-navigation style rotation on the camera.
+    cam.rotation_euler = Euler([math.radians(v) for v in (-24.821, -66.987, -705.14)])
+    bpy.context.view_layer.update()
+    bpy.context.view_layer.objects.active = cam
+    return empty, cam
 
 
 # === Tests ===
@@ -26,8 +48,43 @@ def test_core_roundtrip() -> None:
         assert close(np @ cb, cw), flags
 
 
+def test_rotation_moves_to_parent() -> None:
+    empty, cam = make_rig()
+    cam_world = cam.matrix_world.copy()
+    assert bpy.ops.object.apello_apply_child_to_parent() == {"FINISHED"}
+    bpy.context.view_layer.update()
+    assert close(cam.matrix_world, cam_world), "camera moved in world"
+    assert all(abs(v) < TOL for v in cam.rotation_euler), cam.rotation_euler
+    # Camera's local Z now matches its view axis.
+    assert close(empty.matrix_world.to_3x3().to_4x4(), cam_world.to_3x3().to_4x4())
+
+
+def test_existing_parent_inverse_is_handled() -> None:
+    _, cam = make_rig(with_inverse=True)
+    cam_world = cam.matrix_world.copy()
+    bpy.ops.object.apello_apply_child_to_parent()
+    bpy.context.view_layer.update()
+    assert close(cam.matrix_world, cam_world)
+    assert close(cam.matrix_parent_inverse, Matrix.Identity(4))
+    assert all(abs(v) < TOL for v in cam.rotation_euler)
+
+
+def test_siblings_stay_put() -> None:
+    empty, _ = make_rig()
+    sib = bpy.data.objects.new("Sib", None)
+    bpy.context.scene.collection.objects.link(sib)
+    sib.parent = empty
+    sib.location = (3, 4, 5)
+    bpy.context.view_layer.update()
+    sib_world = sib.matrix_world.copy()
+    bpy.ops.object.apello_apply_child_to_parent()
+    bpy.context.view_layer.update()
+    assert close(sib.matrix_world, sib_world)
+
+
 # === Runner ===
 def main() -> None:
+    apello.register()
     failed = 0
     tests = [v for k, v in globals().items() if k.startswith("test_")]
     for test in tests:
@@ -38,6 +95,7 @@ def main() -> None:
             failed += 1
             print(f"FAIL {test.__name__}")
             traceback.print_exc()
+    apello.unregister()
     print(f"{len(tests) - failed}/{len(tests)} passed")
     sys.exit(1 if failed else 0)
 
