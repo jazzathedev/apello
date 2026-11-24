@@ -5,7 +5,42 @@ from bpy.props import BoolProperty
 from mathutils import Matrix
 
 from . import constants as c
-from .core import split_child_transform
+from .core import snap_near, split_child_transform
+
+
+# === Helpers ===
+def _clean_child(obj: bpy.types.Object, use_loc: bool, use_rot: bool, use_scale: bool) -> None:
+    """Remove matrix round-trip noise from the child's channels.
+
+    Transferred channels are mathematically at rest, so they are set exactly
+    (unless a delta transform means rest is not the identity value). The rest
+    only get near-rest values snapped.
+    """
+    eps = c.SNAP_EPSILON
+    no_delta_rot = (
+        max(map(abs, obj.delta_rotation_euler)) < eps
+        and obj.delta_rotation_quaternion.angle < eps
+    )
+
+    if use_loc and obj.delta_location.length < eps:
+        obj.location = (0.0, 0.0, 0.0)
+
+    if use_scale and tuple(obj.delta_scale) == (1.0, 1.0, 1.0):
+        obj.scale = (1.0, 1.0, 1.0)
+    else:
+        obj.scale = snap_near(obj.scale, (1.0, 1.0, 1.0), eps)
+
+    mode = obj.rotation_mode
+    if mode == "QUATERNION":
+        rest = c.IDENTITY_QUATERNION
+        obj.rotation_quaternion = rest if use_rot and no_delta_rot else snap_near(obj.rotation_quaternion, rest, eps)
+    elif mode == "AXIS_ANGLE":
+        rest = c.IDENTITY_AXIS_ANGLE
+        if (use_rot and no_delta_rot) or abs(obj.rotation_axis_angle[0]) < eps:
+            obj.rotation_axis_angle = rest
+    else:
+        rest = (0.0, 0.0, 0.0)
+        obj.rotation_euler = rest if use_rot and no_delta_rot else snap_near(obj.rotation_euler, rest, eps)
 
 
 # === Operator ===
@@ -60,6 +95,7 @@ class APELLO_OT_apply_child_to_parent(bpy.types.Operator):
         # Identity inverse so the child's local axes are exactly the parent's.
         child.matrix_parent_inverse = Matrix.Identity(4)
         child.matrix_basis = new_child_basis
+        _clean_child(child, self.use_location, self.use_rotation, self.use_scale)
         context.view_layer.update()
 
         for sib, world in zip(siblings, sibling_worlds):

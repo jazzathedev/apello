@@ -13,3 +13,9 @@ DEFAULT_APPLY_LOCATION = False
 DEFAULT_APPLY_ROTATION = True
 DEFAULT_APPLY_SCALE = False
 DEFAULT_KEEP_SIBLINGS = True
+
+# === Float cleanup ===
+# Matrix round trips leave float32 noise (~1e-7); snap anything this close to rest.
+SNAP_EPSILON = 1e-5
+IDENTITY_QUATERNION = (1.0, 0.0, 0.0, 0.0)
+IDENTITY_AXIS_ANGLE = (0.0, 0.0, 1.0, 0.0)

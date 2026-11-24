@@ -59,6 +59,28 @@ def test_rotation_moves_to_parent() -> None:
     assert close(empty.matrix_world.to_3x3().to_4x4(), cam_world.to_3x3().to_4x4())
 
 
+def test_rotation_is_exactly_zero() -> None:
+    _, cam = make_rig()
+    bpy.ops.object.apello_apply_child_to_parent()
+    assert tuple(cam.rotation_euler) == (0.0, 0.0, 0.0), tuple(cam.rotation_euler)
+    assert tuple(cam.scale) == (1.0, 1.0, 1.0), tuple(cam.scale)
+
+
+def test_location_is_exactly_zero() -> None:
+    _, cam = make_rig()
+    bpy.ops.object.apello_apply_child_to_parent(use_location=True)
+    assert tuple(cam.location) == (0.0, 0.0, 0.0), tuple(cam.location)
+
+
+def test_location_too_zeroes_child() -> None:
+    empty, cam = make_rig()
+    cam_world = cam.matrix_world.copy()
+    bpy.ops.object.apello_apply_child_to_parent(use_location=True)
+    bpy.context.view_layer.update()
+    assert close(cam.matrix_world, cam_world)
+    assert cam.location.length < TOL and close(cam.matrix_basis, Matrix.Identity(4))
+
+
 def test_existing_parent_inverse_is_handled() -> None:
     _, cam = make_rig(with_inverse=True)
     cam_world = cam.matrix_world.copy()

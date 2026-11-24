@@ -3,7 +3,15 @@
 Kept free of bpy so it can be tested with plain mathutils.
 """
 
+from collections.abc import Sequence
+
 from mathutils import Matrix
+
+
+# === Float cleanup ===
+def snap_near(values: Sequence[float], target: Sequence[float], eps: float) -> list[float]:
+    """Replace each value within eps of its target with the exact target."""
+    return [t if abs(v - t) < eps else v for v, t in zip(values, target)]
 
 
 # === Transform transfer ===
