@@ -19,3 +19,11 @@ DEFAULT_KEEP_SIBLINGS = True
 SNAP_EPSILON = 1e-5
 IDENTITY_QUATERNION = (1.0, 0.0, 0.0, 0.0)
 IDENTITY_AXIS_ANGLE = (0.0, 0.0, 1.0, 0.0)
+
+# === Keyframing ===
+TRANSFORM_PATHS = ("location", "rotation", "scale")
+ROTATION_PATH_BY_MODE = {
+    "QUATERNION": "rotation_quaternion",
+    "AXIS_ANGLE": "rotation_axis_angle",
+}
+EULER_ROTATION_PATH = "rotation_euler"

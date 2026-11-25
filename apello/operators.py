@@ -43,6 +43,20 @@ def _clean_child(obj: bpy.types.Object, use_loc: bool, use_rot: bool, use_scale:
         obj.rotation_euler = rest if use_rot and no_delta_rot else snap_near(obj.rotation_euler, rest, eps)
 
 
+def _rotation_path(obj: bpy.types.Object) -> str:
+    return c.ROTATION_PATH_BY_MODE.get(obj.rotation_mode, c.EULER_ROTATION_PATH)
+
+
+def _autokey(context: bpy.types.Context, objs: list[bpy.types.Object]) -> None:
+    # Without this, animated channels snap back on the next frame change.
+    if not context.scene.tool_settings.use_keyframe_insert_auto:
+        return
+    for obj in objs:
+        for path in c.TRANSFORM_PATHS:
+            data_path = _rotation_path(obj) if path == "rotation" else path
+            obj.keyframe_insert(data_path=data_path)
+
+
 # === Operator ===
 class APELLO_OT_apply_child_to_parent(bpy.types.Operator):
     bl_idname = c.OPERATOR_IDNAME
@@ -101,4 +115,5 @@ class APELLO_OT_apply_child_to_parent(bpy.types.Operator):
         for sib, world in zip(siblings, sibling_worlds):
             sib.matrix_world = world
 
+        _autokey(context, [parent, child, *siblings])
         return {"FINISHED"}
