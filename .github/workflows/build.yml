@@ -1,0 +1,26 @@
+name: Build and test
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BLENDER_VERSION: "5.2.0"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install system libs
+        run: sudo apt-get update && sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
+      - name: Install Blender
+        run: |
+          curl -fsSL -o blender.tar.xz "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          mkdir -p "$HOME/blender"
+          tar -xf blender.tar.xz -C "$HOME/blender" --strip-components=1
+          echo "$HOME/blender" >> "$GITHUB_PATH"
+      - name: Build extension
+        run: mkdir -p dist && blender --command extension build --source-dir apello --output-dir dist
+      - name: Run tests
+        run: blender -b --factory-startup --python-exit-code 1 --python tests/test_apello.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: apello
+          path: dist/*.zip
