@@ -20,7 +20,7 @@ the parent's. With auto-keying on, both objects get keyframed.
 
 ```
 blender --command extension build --source-dir apello --output-dir dist
-blender -b --factory-startup --python tests/test_apello.py
+blender -b --factory-startup --python-exit-code 1 --python tests/test_apello.py
 ```
 
 Install `dist/apello-<version>.zip` via Edit > Preferences > Get Extensions >
